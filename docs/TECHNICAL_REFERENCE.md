@@ -175,7 +175,7 @@ The scheduler checks frames every 50 ms. An unchanged frame is refreshed at leas
 
 EmulationStation provides the authoritative physical-controller mappings. Router imports stable identities and maps buttons, axes, and hats into Player 1-4 state. Known fixed virtual pads can be described by a schema-1 source descriptor. A source descriptor describes controls; it does not assign a player.
 
-The assignment document uses format version 2. It stores platform, players and their source mappings, the gesture player where applicable, and physical routing scope. The existing `virtualglove_player` field and `VirtualGlove Merged Player N` output names are retained for compatibility.
+The assignment document uses format version 2. It stores platform, players and their source mappings, the gesture player where applicable, and physical routing scope. The existing `virtualglove_player` field and `VirtualGlove Merged Player N` output names are retained for compatibility. `default_virtualglove()` gives installers the shared rule: Player 1 when no gesture player is set, with a connected gamepad added there if none is assigned; a chosen player is never changed.
 
 `RouterStore` returns inventory, a document revision, and backup availability. A save resolves source IDs against authoritative discovered or saved mappings, checks the revision, validates the result, and keeps the previous document for rollback. Reconfiguration is blocked while any Libretro or registered native game is active. Product Setup provides the web controls; the library provides storage and routing.
 

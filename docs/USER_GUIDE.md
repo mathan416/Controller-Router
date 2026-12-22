@@ -23,7 +23,7 @@ Before assigning a gamepad, configure its buttons in EmulationStation, your cons
 1. Exit any running game.
 2. In Router **Setup > Players**, find your gamepad by name.
 3. Choose **Player 1**, **Player 2**, **Player 3**, or **Player 4**. Choose **Unassigned** if you do not want that pad to join a Router player.
-4. If VirtualGlove is installed, choose its gesture player under **VirtualGlove player**, or leave it **Unassigned**.
+4. If VirtualGlove is installed, check **VirtualGlove player**. It starts on **Player 1**. **Unassigned** turns the glove off in games.
 5. Choose **Save assignments**.
 6. Launch a game to try the new choices.
 

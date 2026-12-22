@@ -1218,7 +1218,9 @@ class InstallerTests(unittest.TestCase):
         def docker(command, **_):
             calls.append(command[1:])
             result = subprocess.CompletedProcess(command, 0, "", "")
-            if command[1:3] == ["image", "ls"]:
+            if "dangling=true" in command:
+                pass
+            elif command[1:3] == ["image", "ls"]:
                 result.stdout = "0.14.0\n0.13.2\n0.12.0\n0.11.1\n0.10.0\nlatest\n"
             elif command[1] == "ps" and "-q" not in command and \
                     command[4] == f"ancestor={repository}:0.12.0":
@@ -1242,6 +1244,47 @@ class InstallerTests(unittest.TestCase):
         self.assertFalse([call for call in calls if "-f" in call or "--force" in call])
         with patch.object(products.subprocess, "run", side_effect=OSError("no docker")):
             self.assertEqual(products.retire_old_base_images(), [])
+
+    def test_untagged_base_images_are_retired_only_when_old_and_unused(self):
+        def labels(version, source=products.BASE_SOURCE):
+            return {"org.opencontainers.image.source": source,
+                    "org.opencontainers.image.version": version}
+
+        base = products.BASE_LAST_STEP + "\nENV USER=arduino\n"
+        images = {
+            "sha256:old": (labels("0.13.2"), base),
+            "sha256:busy": (labels("0.13.1"), base),
+            "sha256:current": (labels("0.14.1"), base),
+            "sha256:newer": (labels("0.15.0"), base),
+            # Built on top of the base image, so it inherits every label.
+            "sha256:derived": (labels("0.13.2"), "COPY . /app\n" + base),
+            "sha256:other": (labels("0.1.0", "https://example.com/other"), base),
+            "sha256:unlabelled": (None, base),
+            "sha256:unversioned": ({"org.opencontainers.image.source": products.BASE_SOURCE}, base),
+        }
+        calls = []
+
+        def docker(command, **_):
+            calls.append(command[1:])
+            result = subprocess.CompletedProcess(command, 0, "", "")
+            if "dangling=true" in command:
+                result.stdout = "\n".join(images) + "\n"
+            elif command[1:3] == ["image", "ls"]:
+                result.stdout = "0.14.1\n"
+            elif command[1:3] == ["image", "inspect"]:
+                result.stdout = dumps(images[command[-1]][0]) + "\n"
+            elif command[1:3] == ["image", "history"]:
+                result.stdout = images[command[-1]][1]
+            elif command[1] == "ps" and "-q" in command and command[-1] == "ancestor=sha256:busy":
+                result.stdout = "xyz\n"
+            return result
+
+        with patch.object(products.subprocess, "run", side_effect=docker):
+            removed = products.retire_old_base_images(products.BASE_REPOSITORY + ":0.14.1")
+        self.assertEqual(removed, [f"{products.BASE_REPOSITORY}:0.13.2 (untagged)"])
+        self.assertEqual([call for call in calls if call[:2] == ["image", "rm"]],
+                         [["image", "rm", "sha256:old"]])
+        self.assertFalse([call for call in calls if call[0] == "rm" or "--force" in call])
 
     def test_product_runtime_omits_only_stale_optional_led_binds(self):
         with tempfile.TemporaryDirectory() as directory:
